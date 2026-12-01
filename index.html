@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>دوامي | Dawami SaaS - نظام إدارة الحضور والانصراف والمرتبات</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html {
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* منع Safari على iOS من عمل Zoom تلقائي عند الضغط على حقول الإدخال */
+    @supports (-webkit-touch-callout: none) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+      input[type="time"], input[type="date"] {
+        min-height: 42px;
+        -webkit-appearance: none;
+        appearance: none;
+        background-color: #ffffff;
+      }
+    }
+    button, a, select, input {
+      touch-action: manipulation;
+    }
+    .overflow-x-auto {
+      -webkit-overflow-scrolling: touch;
+    }
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .grid { display: grid; }
+    .tab-active { background-color: #0284c7; color: #ffffff; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25); }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white; }
+    }
+  </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-5 z-50 hidden transform transition-all duration-300 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3">
+    <span id="toast-icon" class="text-emerald-400 text-lg">✔</span>
+    <span id="toast-msg" class="text-sm font-medium"></span>
+  </div>
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-view" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900">
+    <div class="w-full max-w-4xl grid md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden">
+      <!-- Brand Panel -->
+      <div class="bg-gradient-to-b from-sky-600 to-sky-800 text-white p-8 flex flex-col justify-between">
+        <div>
+          <div class="inline-flex items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-semibold mb-6">
+            <span>SaaS Multi-Tenant</span>
+            <span>•</span>
+            <span>نظام سحابي متكامل</span>
+          </div>
+          <h1 class="text-4xl font-extrabold mb-3">دوامي</h1>
+          <p class="text-sky-100 text-sm leading-relaxed">
+            منصة إدارة الحضور والانصراف الذكية عبر كود تحقق من 4 أرقام يتجدد كل 75 ثانية (مع جاهزية QR)، والتحقق الجغرافي GPS، وحساب التأخيرات والمرتبات تلقائياً، وعزل كامل لبيانات كل شركة، وأرشيف شهري متكامل.
+          </p>
+        </div>
+
+        <div class="bg-slate-900/30 rounded-2xl p-4 mt-8 border border-white/10 text-xs space-y-1.5">
+          <p class="font-bold text-sky-200">مدد الاشتراك المتاحة:</p>
+          <p class="text-sky-100">شهر • 3 شهور • 6 شهور • سنة • مدى الحياة</p>
+        </div>
+      </div>
+
+      <!-- Forms Panel -->
+      <div class="p-8">
+        <div class="flex border-b border-slate-200 mb-6 gap-2">
+          <button id="btn-show-login" onclick="toggleAuthMode('login')" class="flex-1 pb-3 text-sm font-bold border-b-2 border-sky-600 text-sky-600">تسجيل الدخول</button>
+          <button id="btn-show-register" onclick="toggleAuthMode('register')" class="flex-1 pb-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600">إنشاء حساب شركة</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم المستخدم أو كود الموظف</label>
+            <input id="login-user" type="text" required autocomplete="username" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور</label>
+            <input id="login-pass" type="password" required autocomplete="current-password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm" />
+          </div>
+
+          <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200 font-semibold"></div>
+          <button type="submit" id="login-submit-btn" class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-lg shadow-sky-600/20 transition">دخول إلى النظام</button>
+        </form>
+
+        <!-- Register Company Form -->
+        <form id="register-form" onsubmit="handleRegisterCompany(event)" class="space-y-3 hidden">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">كود التفعيل * (إلزامي - يُستخدم مرة واحدة)</label>
+            <input id="reg-code" type="text" required placeholder="مثال: DWM-XXXXX-30" class="w-full px-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm font-mono uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">اسم الشركة *</label>
+            <input id="reg-company" type="text" required placeholder="مثال: شركة النور" class="w-full px-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم المدير (اختياري)</label>
+              <input id="reg-manager-name" type="text" placeholder="يُستخدم اسم الشركة افتراضياً" class="w-full px-4 py-2 rounded-xl border border-slate-300 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم مستخدم الدخول *</label>
+              <input id="reg-username" type="text" required placeholder="مثال: alnoor" class="w-full px-4 py-2 rounded-xl border border-slate-300 outline-none text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور *</label>
+              <input id="reg-pass" type="password" required class="w-full px-4 py-2 rounded-xl border border-slate-300 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">مدة الاشتراك</label>
+              <select id="reg-plan" class="w-full px-3 py-2 rounded-xl border border-slate-300 outline-none text-xs font-bold bg-white">
+                <option value="شهر">شهر</option>
+                <option value="3 شهور">3 شهور</option>
+                <option value="6 شهور">6 شهور</option>
+                <option value="سنة">سنة</option>
+                <option value="مدى الحياة">مدى الحياة</option>
+              </select>
+            </div>
+          </div>
+          <div id="reg-error" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-200 font-semibold"></div>
+          <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg transition">حفظ وإنشاء حساب الشركة</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-view" class="hidden flex-1 flex flex-col">
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between sticky top-0 z-30 no-print">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-extrabold text-xl shadow">د</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg text-slate-800">دوامي</span>
+            <span id="header-tenant-badge" class="text-xs bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full font-bold border border-sky-200"></span>
+          </div>
+          <p id="header-user-info" class="text-xs text-slate-500"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div id="cloud-sync-badge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1.5 rounded-lg">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>متصل بالسحابة</span>
+        </div>
+        <div id="active-month-badge" class="hidden md:block text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg"></div>
+        <div id="live-clock" class="hidden sm:block text-xs font-mono bg-slate-100 px-3 py-1.5 rounded-lg text-slate-700 font-semibold"></div>
+        <button onclick="logout()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">تسجيل خروج</button>
+      </div>
+    </header>
+
+    <!-- Role Content Container -->
+    <main id="dashboard-container" class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6"></main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ==========================================
+    // 0. FIREBASE CONFIGURATION (ضع بيانات مشروعك هنا)
+    // ==========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyBj_sXBfmGKSpFCQapL5y7jSemJ4E-i_qw",
+      authDomain: "dawami-5f863.firebaseapp.com",
+      projectId: "dawami-5f863",
+      storageBucket: "dawami-5f863.firebasestorage.app",
+      messagingSenderId: "127477473117",
+      appId: "1:127477473117:web:21bd205ea40161fb8192b4",
+      measurementId: "G-F7QF8Y41ZK"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const firestore = getFirestore(app);
+    const stateDocRef = doc(firestore, "dawami_app", "main_state");
+    const pinsDocRef = doc(firestore, "dawami_app", "active_pins");
+
+    // ==========================================
+    // 1. PRODUCTION MULTI-TENANT DATABASE & MONTHLY CYCLE
+    // ==========================================
+    const PLANS_DURATION = {
+      'شهر': { days: 30 },
+      '3 شهور': { days: 90 },
+      '6 شهور': { days: 180 },
+      'سنة': { days: 365 },
+      'مدى الحياة': { days: 36500 }
+    };
+
+    function getCurrentYearMonth() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      return `${y}-${m}`;
+    }
+
+    function getPreviousYearMonth(ym) {
+      const [yStr, mStr] = ym.split('-');
+      let y = parseInt(yStr, 10);
+      let m = parseInt(mStr, 10) - 1;
+      if (m < 1) {
+        m = 12;
+        y -= 1;
+      }
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+
+    function getNextYearMonth(ym) {
+      const [yStr, mStr] = ym.split('-');
+      let y = parseInt(yStr, 10);
+      let m = parseInt(mStr, 10) + 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+
+    function getTodayDateStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysToDate(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + days);
+      const yy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    const cleanProductionDB = {
+      superAdmin: { username: 'nofel', password: 'admin123', name: 'نوفل' },
+      currentCycleMonth: getCurrentYearMonth(),
+      activationCodes: [],
+      companies: [],
+      employees: [],
+      attendance: [],
+      leaves: [],
+      auditLogs: [],
+      subscriptionEvents: [],
+      monthlyArchives: {}
+    };
+
+    const SESSION_STORAGE_KEY = 'dawami_active_session_v1';
+    let db = JSON.parse(JSON.stringify(cleanProductionDB));
+    let activePinsMap = {};
+    let currentSession = null;
+
+    function safeStorageGet(key) {
+      try { return window.localStorage.getItem(key); } catch (_) {}
+      try { return window.sessionStorage.getItem(key); } catch (_) {}
+      return null;
+    }
+
+    function safeStorageSet(key, val) {
+      try { window.localStorage.setItem(key, val); } catch (_) {}
+      try { window.sessionStorage.setItem(key, val); } catch (_) {}
+    }
+
+    function safeStorageRemove(key) {
+      try { window.localStorage.removeItem(key); } catch (_) {}
+      try { window.sessionStorage.removeItem(key); } catch (_) {}
+    }
+
+    function persistSession(sessionObj) {
+      try {
+        if (!sessionObj) {
+          safeStorageRemove(SESSION_STORAGE_KEY);
+          return;
+        }
+        if (sessionObj.role === 'superadmin') {
+          safeStorageSet(SESSION_STORAGE_KEY, JSON.stringify({ role: 'superadmin' }));
+        } else if (sessionObj.role === 'manager') {
+          safeStorageSet(SESSION_STORAGE_KEY, JSON.stringify({
+            role: 'manager',
+            companyId: sessionObj.company.id
+          }));
+        } else if (sessionObj.role === 'employee') {
+          safeStorageSet(SESSION_STORAGE_KEY, JSON.stringify({
+            role: 'employee',
+            empId: sessionObj.user.id,
+            companyId: sessionObj.company.id
+          }));
+        }
+      } catch (_) {}
+    }
+
+    async function restoreSavedSession() {
+      try {
+        const raw = safeStorageGet(SESSION_STORAGE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        await loadDB();
+        await syncMonthlyCycle(db);
+
+        if (saved.role === 'superadmin') {
+          currentSession = { role: 'superadmin', user: db.superAdmin };
+          persistSession(currentSession);
+          enterApp();
+          return true;
+        }
+        if (saved.role === 'manager') {
+          const comp = db.companies.find(c => c.id === saved.companyId);
+          if (comp && isSubscriptionValid(comp)) {
+            currentSession = { role: 'manager', user: { name: comp.managerName }, company: comp };
+            enterApp();
+            return true;
+          }
+        }
+        if (saved.role === 'employee') {
+          const emp = db.employees.find(e => e.id === saved.empId);
+          const comp = db.companies.find(c => c.id === (emp?.companyId || saved.companyId));
+          if (emp && comp && isSubscriptionValid(comp)) {
+            currentSession = { role: 'employee', user: emp, company: comp };
+            enterApp();
+            return true;
+          }
+        }
+        safeStorageRemove(SESSION_STORAGE_KEY);
+      } catch (_) {}
+      return false;
+    }
+    let activeTab = '';
+    let qrInterval = null;
+    let qrCountdown = 75;
+    let currentQrToken = '';
+    let monthlyChartInstance = null;
+
+    function normalizeDB(raw = {}) {
+      const base = JSON.parse(JSON.stringify(cleanProductionDB));
+      return {
+        ...base,
+        ...raw,
+        superAdmin: raw.superAdmin || base.superAdmin,
+        activationCodes: Array.isArray(raw.activationCodes) ? raw.activationCodes : [],
+        companies: Array.isArray(raw.companies) ? raw.companies : [],
+        employees: Array.isArray(raw.employees) ? raw.employees : [],
+        attendance: Array.isArray(raw.attendance) ? raw.attendance : [],
+        leaves: Array.isArray(raw.leaves) ? raw.leaves : [],
+        auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
+        subscriptionEvents: Array.isArray(raw.subscriptionEvents) ? raw.subscriptionEvents : [],
+        monthlyArchives: raw.monthlyArchives && typeof raw.monthlyArchives === 'object' ? raw.monthlyArchives : {}
+      };
+    }
+
+    async function loadDB() {
+      try {
+        const snap = await getDoc(stateDocRef);
+        if (!snap.exists()) {
+          const fresh = JSON.parse(JSON.stringify(cleanProductionDB));
+          await setDoc(stateDocRef, fresh);
+          db = fresh;
+        } else {
+          db = normalizeDB(snap.data());
+        }
+
+        const pinSnap = await getDoc(pinsDocRef);
+        activePinsMap = pinSnap.exists() ? pinSnap.data() : {};
+        return db;
+      } catch (err) {
+        console.error("Firebase Load Error:", err);
+        showToast("خطأ في الاتصال بـ Firebase! تأكد من إعدادات firebaseConfig وقواعد Firestore", true);
+        throw err;
+      }
+    }
+
+    async function saveDB(targetDB = db) {
+      db = normalizeDB(targetDB);
+      await setDoc(stateDocRef, db);
+    }
+
+    async function saveActiveCompanyPin(companyId, pinData) {
+      activePinsMap[companyId] = pinData;
+      await setDoc(pinsDocRef, { [companyId]: pinData }, { merge: true });
+    }
+
+    function loadActiveCompanyPin(companyId) {
+      return activePinsMap[companyId] || null;
+    }
+
+    // مزامنة لحظية لأكواد الـ 4 أرقام بين المدير والموظفين
+    onSnapshot(pinsDocRef, (snap) => {
+      if (snap.exists()) {
+        activePinsMap = snap.data() || {};
+        if (currentSession?.role === 'manager' && activeTab === 'qr') {
+          const stored = loadActiveCompanyPin(currentSession.company.id);
+          const pinDisplay = document.getElementById('four-digit-pin-display');
+          if (stored && pinDisplay) {
+            pinDisplay.textContent = stored.pin;
+          }
+        }
+      }
+    });
+
+    // مزامنة لحظية لبيانات النظام عند حدوث أي تغيير من أي جهاز آخر
+    onSnapshot(stateDocRef, (snap) => {
+      if (!snap.exists()) return;
+      db = normalizeDB(snap.data());
+      if (!currentSession) return;
+
+      if (currentSession.role === 'manager') {
+        const updatedComp = db.companies.find(c => c.id === currentSession.company.id);
+        if (updatedComp) {
+          currentSession.company = updatedComp;
+          if (!isSubscriptionValid(updatedComp)) {
+            logout();
+            showToast('تم إيقاف أو انتهاء اشتراك الشركة.', true);
+          }
+        }
+      } else if (currentSession.role === 'employee') {
+        const updatedEmp = db.employees.find(e => e.id === currentSession.user.id);
+        const updatedComp = db.companies.find(c => c.id === currentSession.company.id);
+        if (updatedEmp) currentSession.user = updatedEmp;
+        if (updatedComp) {
+          currentSession.company = updatedComp;
+          if (!isSubscriptionValid(updatedComp)) {
+            logout();
+            showToast('تم إيقاف الدخول لأن اشتراك شركتك منتهي الصلاحية.', true);
+          }
+        }
+      }
+    }, (err) => {
+      console.warn('Firestore snapshot warning:', err);
+    });
+
+    async function syncMonthlyCycle(targetDB) {
+      const actualMonth = getCurrentYearMonth();
+      let changed = false;
+      if (!targetDB.currentCycleMonth) {
+        targetDB.currentCycleMonth = actualMonth;
+        changed = true;
+      }
+      if (!targetDB.monthlyArchives) {
+        targetDB.monthlyArchives = {};
+        changed = true;
+      }
+      if (!targetDB.subscriptionEvents) {
+        targetDB.subscriptionEvents = [];
+        changed = true;
+      }
+
+      while (targetDB.currentCycleMonth < actualMonth) {
+        const closedMonth = targetDB.currentCycleMonth;
+        archiveMonthSnapshot(targetDB, closedMonth);
+        targetDB.currentCycleMonth = getNextYearMonth(closedMonth);
+        changed = true;
+      }
+
+      if (changed) {
+        await saveDB(targetDB);
+      }
+    }
+
+    function archiveMonthSnapshot(targetDB, monthKey) {
+      const monthEvents = (targetDB.subscriptionEvents || []).filter(e => e.month === monthKey);
+
+      const companiesSnapshot = (targetDB.companies || []).map(comp => {
+        const compEmps = (targetDB.employees || []).filter(e => e.companyId === comp.id);
+        const compAtt = (targetDB.attendance || []).filter(a => a.companyId === comp.id && a.date.startsWith(monthKey));
+        const attendanceSummary = compEmps.map(emp => {
+          const empAtt = compAtt.filter(a => a.empId === emp.id);
+          const daysPresent = empAtt.length;
+          const totalLateMinutes = empAtt.reduce((sum, a) => sum + (a.lateMinutes || 0), 0);
+          return {
+            empId: emp.id,
+            code: emp.code,
+            name: emp.name,
+            daysPresent,
+            totalLateMinutes
+          };
+        });
+
+        return {
+          companyId: comp.id,
+          companyName: comp.name,
+          managerName: comp.managerName,
+          planLabel: comp.planLabel,
+          expiresAt: comp.expiresAt,
+          deductionMode: comp.deductionMode,
+          attendanceRecords: compAtt,
+          attendanceSummary
+        };
+      });
+
+      targetDB.monthlyArchives[monthKey] = {
+        month: monthKey,
+        archivedAt: new Date().toISOString(),
+        totalCompanies: targetDB.companies.length,
+        activeCompanies: targetDB.companies.filter(c => isSubscriptionValid(c)).length,
+        subscriptionsCount: monthEvents.length,
+        companies: companiesSnapshot
+      };
+    }
+
+    // ==========================================
+    // 2. HELPERS & NOTIFICATIONS
+    // ==========================================
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = isError ? '⚠' : '✔';
+      document.getElementById('toast-icon').className = isError ? 'text-rose-400 text-lg' : 'text-emerald-400 text-lg';
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3500);
+    }
+
+    function isSubscriptionValid(company) {
+      if (!company || !company.active) return false;
+      return company.expiresAt >= getTodayDateStr();
+    }
+
+    async function logAudit(companyId, actor, action) {
+      try {
+        const snap = await getDoc(stateDocRef);
+        if (snap.exists()) {
+          db = normalizeDB(snap.data());
+        }
+      } catch (_) {}
+      const now = new Date();
+      const stamp = `${getTodayDateStr()} ${now.toTimeString().slice(0, 5)}`;
+      db.auditLogs.unshift({
+        id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        companyId,
+        actor,
+        action,
+        time: stamp
+      });
+      await saveDB(db);
+    }
+
+    setInterval(async () => {
+      const el = document.getElementById('live-clock');
+      if (el) el.textContent = new Date().toLocaleTimeString('ar-EG');
+      const actualM = getCurrentYearMonth();
+      if (currentSession && db.currentCycleMonth < actualM) {
+        await syncMonthlyCycle(db);
+        enterApp();
+        showToast(`تم ترحيل بيانات الشهر السابق وحفظها في السجل، وبدء الشهر الجديد (${actualM})`);
+      }
+    }, 1000);
+
+    // ==========================================
+    // 3. AUTHENTICATION & TENANT ISOLATION
+    // ==========================================
+    let isCameraRunning = false;
+
+    function toggleAuthMode(mode) {
+      stopEmployeeCamera();
+      const isLogin = mode === 'login';
+      document.getElementById('login-form').classList.toggle('hidden', !isLogin);
+      document.getElementById('register-form').classList.toggle('hidden', isLogin);
+      document.getElementById('btn-show-login').className = isLogin
+        ? 'flex-1 pb-3 text-sm font-bold border-b-2 border-sky-600 text-sky-600'
+        : 'flex-1 pb-3 text-sm font-bold border-b-2 border-transparent text-slate-400';
+      document.getElementById('btn-show-register').className = !isLogin
+        ? 'flex-1 pb-3 text-sm font-bold border-b-2 border-sky-600 text-sky-600'
+        : 'flex-1 pb-3 text-sm font-bold border-b-2 border-transparent text-slate-400';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('login-submit-btn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'جاري التحقق من قاعدة البيانات...';
+
+      try {
+        await loadDB();
+        await syncMonthlyCycle(db);
+
+        const u = document.getElementById('login-user').value.trim();
+        const p = document.getElementById('login-pass').value.trim();
+        const errBox = document.getElementById('login-error');
+        errBox.classList.add('hidden');
+
+        const adminUser = (db.superAdmin && db.superAdmin.username) || 'nofel';
+        const adminPass = (db.superAdmin && db.superAdmin.password) || 'admin123';
+        const adminName = (db.superAdmin && db.superAdmin.name) || 'نوفل';
+        if (u === adminUser && p === adminPass) {
+          db.superAdmin = { username: adminUser, password: adminPass, name: adminName };
+          await saveDB(db);
+          currentSession = { role: 'superadmin', user: db.superAdmin };
+          persistSession(currentSession);
+          enterApp();
+          return;
+        }
+
+        const comp = db.companies.find(c =>
+          (c.managerUsername && c.managerUsername.toLowerCase() === u.toLowerCase() && c.managerPassword === p) ||
+          (c.name && c.name.toLowerCase() === u.toLowerCase() && c.managerPassword === p)
+        );
+        if (comp) {
+          if (!isSubscriptionValid(comp)) {
+            errBox.textContent = '⛔ اشتراك الشركة منتهي أو موقوف! يرجى التواصل مع الإدارة لتجديد الاشتراك.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          currentSession = { role: 'manager', user: { name: comp.managerName }, company: comp };
+          persistSession(currentSession);
+          enterApp();
+          return;
+        }
+
+        const compRefInput = (document.getElementById('login-company-ref')?.value || '').trim().toLowerCase();
+        const candidateEmps = db.employees.filter(em => em.code === u && em.password === p);
+        const emp = candidateEmps.find(em => {
+          if (!compRefInput) return true;
+          const cObj = db.companies.find(c => c.id === em.companyId);
+          if (!cObj) return false;
+          return (
+            cObj.id.toLowerCase() === compRefInput ||
+            (cObj.companyCode && cObj.companyCode.toLowerCase() === compRefInput) ||
+            cObj.name.toLowerCase() === compRefInput
+          );
+        });
+        if (emp) {
+          const empComp = db.companies.find(c => c.id === emp.companyId);
+          if (!empComp || !isSubscriptionValid(empComp)) {
+            errBox.textContent = '⛔ تم إيقاف الدخول لأن اشتراك شركتك منتهي الصلاحية.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          if (!emp.companyCode && empComp.companyCode) {
+            emp.companyCode = empComp.companyCode;
+            await saveDB(db);
+          }
+          currentSession = { role: 'employee', user: emp, company: empComp };
+          persistSession(currentSession);
+          enterApp();
+          return;
+        }
+
+        errBox.textContent = '❌ بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.';
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldTxt;
+      }
+    }
+
+    async function handleRegisterCompany(e) {
+      e.preventDefault();
+      await loadDB();
+      await syncMonthlyCycle(db);
+
+      const codeInput = (document.getElementById('reg-code')?.value || '').trim().toUpperCase();
+      const compName = document.getElementById('reg-company').value.trim();
+      const mgrNameInput = document.getElementById('reg-manager-name').value.trim();
+      const mgrName = mgrNameInput || compName;
+      const username = document.getElementById('reg-username').value.trim();
+      const pass = document.getElementById('reg-pass').value.trim();
+      let planLabel = document.getElementById('reg-plan')?.value || 'شهر';
+      let planInfo = PLANS_DURATION[planLabel] || { days: 30 };
+      const errBox = document.getElementById('reg-error');
+      errBox.classList.add('hidden');
+
+      if (!compName || !username || !pass) {
+        errBox.textContent = '❌ يرجى إدخال اسم الشركة واسم المستخدم وكلمة المرور.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (db.companies.some(c => c.managerUsername.toLowerCase() === username.toLowerCase()) || username === db.superAdmin.username) {
+        errBox.textContent = '❌ اسم المستخدم محجوز بالفعل، اختر اسماً آخر.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (!codeInput) {
+        errBox.textContent = '❌ لا يمكن إنشاء حساب بدون كود تفعيل صحيح.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      const foundCode = db.activationCodes.find(c => c.code === codeInput);
+      if (!foundCode) {
+        errBox.textContent = '❌ كود التفعيل غير موجود. يجب إدخال كود تفعيل صالح لإنشاء الحساب.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (foundCode.used) {
+        errBox.textContent = '⛔ هذا الكود تم استخدامه مسبقاً (صالح لمرة واحدة فقط).';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      planLabel = foundCode.label;
+      planInfo = { days: foundCode.durationDays };
+
+      const today = getTodayDateStr();
+      const companyCode = 'CMP-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+      const newComp = {
+        id: 'comp_' + Date.now(),
+        companyCode,
+        name: compName,
+        managerName: mgrName,
+        managerUsername: username,
+        managerPassword: pass,
+        createdAt: today,
+        planLabel,
+        expiresAt: planInfo.days >= 36500 ? '2099-12-31' : addDaysToDate(today, planInfo.days),
+        active: true,
+        deductionMode: 'minute',
+        branches: []
+      };
+
+      if (foundCode) {
+        foundCode.used = true;
+        foundCode.usedBy = compName;
+      }
+
+      db.companies.push(newComp);
+      db.subscriptionEvents.unshift({
+        id: 'sub_' + Date.now(),
+        month: db.currentCycleMonth,
+        companyId: newComp.id,
+        companyName: newComp.name,
+        planLabel,
+        date: today
+      });
+      await saveDB(db);
+
+      showToast('تم حفظ حساب الشركة بالاسم وكلمة المرور بنجاح!');
+      currentSession = { role: 'manager', user: { name: mgrName }, company: newComp };
+      persistSession(currentSession);
+      enterApp();
+    }
+
+    function enterApp() {
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('active-month-badge').textContent = `الشهر النشط: ${db.currentCycleMonth}`;
+
+      if (currentSession.role === 'superadmin') {
+        document.getElementById('header-tenant-badge').textContent = 'لوحة المسؤول العام';
+        document.getElementById('header-user-info').textContent = currentSession.user.name;
+        renderSuperAdminDashboard();
+      } else if (currentSession.role === 'manager') {
+        const cCodeBadge = currentSession.company.companyCode ? ` [${currentSession.company.companyCode}]` : '';
+        document.getElementById('header-tenant-badge').textContent = currentSession.company.name + cCodeBadge;
+        document.getElementById('header-user-info').textContent = `المدير: ${currentSession.user.name} | ينتهي الاشتراك: ${currentSession.company.expiresAt}`;
+        if (!activeTab) activeTab = 'qr';
+        renderManagerDashboard();
+      } else {
+        const eCompCode = currentSession.company.companyCode ? ` | كود الشركة: ${currentSession.company.companyCode}` : '';
+        document.getElementById('header-tenant-badge').textContent = currentSession.company.name;
+        document.getElementById('header-user-info').textContent = `الموظف: ${currentSession.user.name} (${currentSession.user.code})${eCompCode}`;
+        renderEmployeeDashboard();
+      }
+    }
+
+    function logout() {
+      persistSession(null);
+      if (qrInterval) clearInterval(qrInterval);
+      stopEmployeeCamera();
+      currentSession = null;
+      activeTab = '';
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('auth-view').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 4. SUPER ADMIN DASHBOARD (NOFEL) + MONTHLY ARCHIVE
+    // ==========================================
+    function getMonthSubscriptionsCount(monthKey) {
+      return (db.subscriptionEvents || []).filter(e => e.month === monthKey).length;
+    }
+
+    async function renderSuperAdminDashboard() {
+      await loadDB();
+      await syncMonthlyCycle(db);
+
+      const currentMonth = db.currentCycleMonth;
+      const prevMonth = getPreviousYearMonth(currentMonth);
+      const prevArchive = db.monthlyArchives[prevMonth];
+
+      const total = db.companies.length;
+      const activeCount = db.companies.filter(c => isSubscriptionValid(c)).length;
+      const expiredCount = total - activeCount;
+      const currentMonthSubs = getMonthSubscriptionsCount(currentMonth);
+      const prevMonthSubs = prevArchive ? prevArchive.subscriptionsCount : getMonthSubscriptionsCount(prevMonth);
+
+      const archiveKeys = Object.keys(db.monthlyArchives || {}).sort().reverse();
+      const selectedPrevKey = document.getElementById('admin-prev-month-select')?.value || archiveKeys[0] || prevMonth;
+      const selectedArchive = db.monthlyArchives[selectedPrevKey] || null;
+
+      const container = document.getElementById('dashboard-container');
+      container.innerHTML = `
+        <div class="space-y-6">
+          <!-- KPIs -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-slate-500 font-bold">إجمالي الشركات المسجلة</p>
+              <p class="text-3xl font-extrabold text-slate-800 mt-1">${total}</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-emerald-600 font-bold">الاشتراكات السارية / المنتهية</p>
+              <p class="text-2xl font-extrabold text-slate-800 mt-1">
+                <span class="text-emerald-600">${activeCount}</span> / <span class="text-rose-600">${expiredCount}</span>
+              </p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-sky-600 font-bold">عمليات الاشتراك (${currentMonth})</p>
+              <p class="text-3xl font-extrabold text-sky-700 mt-1">${currentMonthSubs}</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-slate-500 font-bold">عمليات الشهر السابق (${prevMonth})</p>
+              <p class="text-3xl font-extrabold text-slate-700 mt-1">${prevMonthSubs}</p>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-3 gap-6">
+            <!-- Generate Subscription Code -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <h2 class="text-lg font-extrabold text-slate-800">🔑 إنشاء كود اشتراك جديد</h2>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">اختر مدة الاشتراك</label>
+                <select id="admin-plan-select" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold">
+                  <option value="شهر">شهر</option>
+                  <option value="3 شهور">3 شهور</option>
+                  <option value="6 شهور">6 شهور</option>
+                  <option value="سنة">سنة</option>
+                  <option value="مدى الحياة">مدى الحياة</option>
+                </select>
+              </div>
+              <button onclick="generateSubCode()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-sm transition">توليد كود تفعيل فوري</button>
+
+              <div class="pt-3 border-t border-slate-100">
+                <h3 class="text-xs font-bold text-slate-500 mb-2">سجل الأكواد المُنشأة:</h3>
+                <div class="max-h-56 overflow-y-auto space-y-2">
+                  ${db.activationCodes.length === 0
+                    ? '<p class="text-xs text-slate-400">لم يتم إنشاء أكواد بعد.</p>'
+                    : db.activationCodes.map(c => `
+                      <div class="p-2.5 rounded-xl border ${c.used ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-emerald-50/50 border-emerald-200'} flex items-center justify-between text-xs">
+                        <div>
+                          <span class="font-mono font-bold text-slate-800">${c.code}</span>
+                          <span class="mr-2 px-2 py-0.5 rounded bg-white border text-[11px]">${c.label}</span>
+                          <p class="text-[11px] text-slate-500 mt-0.5">${c.used ? 'مُستخدم بواسطة: ' + c.usedBy : 'جاهز للاستخدام (مرة واحدة)'}</p>
+                        </div>
+                        ${!c.used ? `<button onclick="copyTextSafe('${c.code}')" class="px-2 py-1 bg-sky-600 text-white rounded-lg text-[11px]">نسخ</button>` : '<span class="text-rose-500 font-bold">مُستهلك</span>'}
+                      </div>
+                    `).join('')}
+                </div>
+              </div>
+            </div>
+
+            <!-- Monthly Activity Chart -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-lg font-extrabold text-slate-800">📊 نشاط الاشتراكات الشهري</h2>
+                <button onclick="closeCurrentMonthManually()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                  أخذ لقطة سجل للشهر الحالي (${currentMonth})
+                </button>
+              </div>
+              <canvas id="adminMonthlyChart" height="115"></canvas>
+            </div>
+          </div>
+
+          <!-- Companies Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center">
+              <h2 class="text-lg font-extrabold text-slate-800">🏢 إدارة الشركات والاشتراكات</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold">
+                  <tr>
+                    <th class="p-4">اسم الشركة</th>
+                    <th class="p-4">المدير</th>
+                    <th class="p-4">تاريخ الإنشاء</th>
+                    <th class="p-4">الباقة</th>
+                    <th class="p-4">انتهاء الاشتراك</th>
+                    <th class="p-4">الحالة</th>
+                    <th class="p-4">التحكم (تجديد / إيقاف)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${db.companies.length === 0
+                    ? '<tr><td colspan="7" class="p-6 text-center text-xs text-slate-400">لا توجد شركات مسجلة حتى الآن.</td></tr>'
+                    : db.companies.map(c => {
+                      const valid = isSubscriptionValid(c);
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="p-4 font-bold text-slate-800">${c.name}</td>
+                          <td class="p-4">${c.managerName} <span class="text-xs text-slate-400">(${c.managerUsername})</span></td>
+                          <td class="p-4 font-mono text-xs">${c.createdAt}</td>
+                          <td class="p-4"><span class="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-bold">${c.planLabel}</span></td>
+                          <td class="p-4 font-mono text-xs">${c.expiresAt}</td>
+                          <td class="p-4">
+                            ${valid
+                              ? '<span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold">ساري</span>'
+                              : '<span class="px-2.5 py-1 bg-rose-100 text-rose-700 rounded-full text-xs font-bold">منتهي / موقوف</span>'}
+                          </td>
+                          <td class="p-4 flex flex-wrap gap-2">
+                            <select id="renew-${c.id}" class="text-xs border rounded-lg px-2 py-1">
+                              <option value="شهر">شهر</option>
+                              <option value="3 شهور">3 شهور</option>
+                              <option value="6 شهور">6 شهور</option>
+                              <option value="سنة">سنة</option>
+                              <option value="مدى الحياة">مدى الحياة</option>
+                            </select>
+                            <button onclick="renewCompany('${c.id}')" class="px-3 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700">تجديد</button>
+                            <button onclick="toggleCompanyStatus('${c.id}')" class="px-3 py-1 ${c.active ? 'bg-rose-100 text-rose-700 hover:bg-rose-200' : 'bg-sky-100 text-sky-700'} rounded-lg text-xs font-bold">
+                              ${c.active ? 'إيقاف الاشتراك' : 'تفعيل'}
+                            </button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Previous Months Archive Log (Super Admin) -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-800">🗂️ سجل الشهر السابق والأرشيف الشهري</h2>
+                <p class="text-xs text-slate-500">يتم حفظ ملخص الشركات والاشتراكات تلقائياً مع بداية كل شهر جديد</p>
+              </div>
+              ${archiveKeys.length > 0 ? `
+                <select id="admin-prev-month-select" onchange="renderSuperAdminDashboard()" class="px-3 py-2 rounded-xl border text-xs font-bold">
+                  ${archiveKeys.map(k => `<option value="${k}" ${k === selectedPrevKey ? 'selected' : ''}>أرشيف شهر: ${k}</option>`).join('')}
+                </select>
+              ` : ''}
+            </div>
+
+            ${!selectedArchive
+              ? `<p class="text-xs text-slate-400">لا يوجد سجل محفوظ للشهر السابق (${prevMonth}) حتى الآن. سيتم إنشاؤه تلقائياً عند انتقال التقويم إلى الشهر التالي أو عند أخذ لقطة سجل.</p>`
+              : `
+                <div class="grid sm:grid-cols-3 gap-4 text-xs">
+                  <div class="p-3.5 rounded-xl bg-slate-50 border">
+                    <span class="text-slate-500 block font-bold">الشهر المؤرشف</span>
+                    <span class="text-base font-extrabold text-slate-800 font-mono">${selectedArchive.month}</span>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-slate-50 border">
+                    <span class="text-slate-500 block font-bold">عمليات الاشتراك في هذا الشهر</span>
+                    <span class="text-base font-extrabold text-emerald-700">${selectedArchive.subscriptionsCount}</span>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-slate-50 border">
+                    <span class="text-slate-500 block font-bold">عدد الشركات المسجلة</span>
+                    <span class="text-base font-extrabold text-sky-700">${selectedArchive.totalCompanies}</span>
+                  </div>
+                </div>
+              `}
+          </div>
+        </div>
+      `;
+
+      renderAdminMonthlyChart();
+    }
+
+    function renderAdminMonthlyChart() {
+      const ctx = document.getElementById('adminMonthlyChart');
+      if (!ctx) return;
+
+      const monthsSet = new Set([
+        ...Object.keys(db.monthlyArchives || {}),
+        ...(db.subscriptionEvents || []).map(e => e.month),
+        db.currentCycleMonth
+      ]);
+      const sortedMonths = Array.from(monthsSet).sort().slice(-6);
+      const totals = sortedMonths.map(m => {
+        if (m !== db.currentCycleMonth && db.monthlyArchives[m]) {
+          return db.monthlyArchives[m].subscriptionsCount;
+        }
+        return getMonthSubscriptionsCount(m);
+      });
+
+      if (monthlyChartInstance) {
+        monthlyChartInstance.destroy();
+      }
+
+      monthlyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: sortedMonths,
+          datasets: [{
+            label: 'عدد الاشتراكات',
+            data: totals,
+            backgroundColor: '#0284c7',
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+          }
+        }
+      });
+    }
+
+    async function closeCurrentMonthManually() {
+      archiveMonthSnapshot(db, db.currentCycleMonth);
+      await saveDB(db);
+      showToast(`تم حفظ سجل الشهر الحالي (${db.currentCycleMonth}) في الأرشيف`);
+      renderSuperAdminDashboard();
+    }
+
+    async function generateSubCode() {
+      const planLabel = document.getElementById('admin-plan-select').value;
+      const planInfo = PLANS_DURATION[planLabel] || { days: 30 };
+      const randomPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+      const newCode = `DWM-${randomPart}-${planInfo.days}`;
+      db.activationCodes.unshift({
+        code: newCode,
+        durationDays: planInfo.days,
+        label: planLabel,
+        used: false,
+        usedBy: null,
+        createdAt: getTodayDateStr()
+      });
+      await saveDB(db);
+      showToast(`تم إنشاء الكود: ${newCode}`);
+      renderSuperAdminDashboard();
+    }
+
+    async function renewCompany(compId) {
+      const planLabel = document.getElementById('renew-' + compId).value;
+      const planInfo = PLANS_DURATION[planLabel] || { days: 30 };
+      const comp = db.companies.find(c => c.id === compId);
+      if (!comp) return;
+
+      const today = getTodayDateStr();
+      comp.active = true;
+      comp.planLabel = planLabel;
+      const baseDate = comp.expiresAt > today ? comp.expiresAt : today;
+      comp.expiresAt = planInfo.days >= 36500 ? '2099-12-31' : addDaysToDate(baseDate, planInfo.days);
+
+      db.subscriptionEvents.unshift({
+        id: 'sub_' + Date.now(),
+        month: db.currentCycleMonth,
+        companyId: comp.id,
+        companyName: comp.name,
+        planLabel,
+        date: today
+      });
+
+      await saveDB(db);
+      showToast(`تم تجديد اشتراك ${comp.name} بنجاح!`);
+      renderSuperAdminDashboard();
+    }
+
+    async function toggleCompanyStatus(compId) {
+      const comp = db.companies.find(c => c.id === compId);
+      if (!comp) return;
+      comp.active = !comp.active;
+      await saveDB(db);
+      showToast(comp.active ? 'تم تفعيل اشتراك الشركة' : 'تم إيقاف اشتراك الشركة ومنع الدخول');
+      renderSuperAdminDashboard();
+    }
+
+    // ==========================================
+    // 5. COMPANY MANAGER DASHBOARD
+    // ==========================================
+    async function renderManagerDashboard() {
+      if (qrInterval) clearInterval(qrInterval);
+      await loadDB();
+      await syncMonthlyCycle(db);
+
+      const compId = currentSession.company.id;
+      currentSession.company = db.companies.find(c => c.id === compId);
+
+      const tabs = [
+        { id: 'qr', label: '📱 QR الحضور (75ث)' },
+        { id: 'employees', label: '👥 إدارة الموظفين' },
+        { id: 'attendance', label: '🕒 سجلات الحضور' },
+        { id: 'payroll', label: '💰 المرتبات والتقارير' },
+        { id: 'prev_month', label: '🗂️ سجل الشهر السابق' },
+        { id: 'leaves', label: '🏖️ الإجازات' },
+        { id: 'branches', label: '📍 الفروع و GPS' },
+        { id: 'audit', label: '🛡️ سجل العمليات' }
+      ];
+
+      const container = document.getElementById('dashboard-container');
+      container.innerHTML = `
+        <div class="space-y-6">
+          <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm no-print">
+            ${tabs.map(t => `
+              <button onclick="switchManagerTab('${t.id}')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition ${activeTab === t.id ? 'tab-active' : 'text-slate-600 hover:bg-slate-100'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <div id="manager-tab-content"></div>
+        </div>
+      `;
+
+      if (activeTab === 'qr') renderQrTab();
+      if (activeTab === 'employees') renderEmployeesTab();
+      if (activeTab === 'attendance') renderAttendanceTab();
+      if (activeTab === 'payroll') renderPayrollTab();
+      if (activeTab === 'prev_month') renderCompanyPrevMonthTab();
+      if (activeTab === 'leaves') renderLeavesTab();
+      if (activeTab === 'branches') renderBranchesTab();
+      if (activeTab === 'audit') renderAuditTab();
+    }
+
+    function switchManagerTab(tabId) {
+      activeTab = tabId;
+      renderManagerDashboard();
+    }
+
+    // --- TAB 1: 4-DIGIT ATTENDANCE PIN (75 SECONDS AUTO-REFRESH) + QR STANDBY ---
+    function renderQrTab() {
+      const comp = currentSession.company;
+      const content = document.getElementById('manager-tab-content');
+
+      if (!comp.branches || comp.branches.length === 0) {
+        content.innerHTML = `
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center space-y-3">
+            <h2 class="text-lg font-extrabold text-slate-800">يلزم إضافة فرع أولاً لتوليد كود الـ 4 أرقام</h2>
+            <p class="text-xs text-slate-500">انتقل إلى تبويب (الفروع و GPS) لإضافة فرع الشركة وتحديد إحداثياته.</p>
+            <button onclick="switchManagerTab('branches')" class="px-4 py-2 bg-sky-600 text-white rounded-xl text-xs font-bold">إضافة فرع الآن</button>
+          </div>
+        `;
+        return;
+      }
+
+      content.innerHTML = `
+        <div class="grid md:grid-cols-2 gap-6 items-start">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center text-center">
+            <span class="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-bold mb-3">
+              ✔ كود من 4 أرقام يتجدد تلقائياً كل 75 ثانية (متزامن سحابياً)
+            </span>
+            <h2 class="text-xl font-extrabold text-slate-800 mb-1">كود الحضور والانصراف السريع (4 أرقام)</h2>
+            <p class="text-xs text-slate-500 mb-4">يُدخل الموظف الكود المكون من 4 أرقام في بوابته لتسجيل الحضور أو الانصراف فوراً</p>
+
+            <div class="w-full max-w-xs mb-4">
+              <label class="block text-xs font-bold text-slate-600 mb-1 text-right">اختر الفرع المخصص للكود:</label>
+              <select id="qr-branch-select" onchange="generateCompanyQR(true)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">
+                ${comp.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="w-full max-w-xs p-5 bg-slate-900 text-white border-4 border-sky-600 rounded-3xl shadow-inner mb-4">
+              <div class="text-[11px] text-sky-300 font-bold mb-1">الكود النشط حالياً</div>
+              <div id="four-digit-pin-display" class="text-5xl font-extrabold tracking-[0.2em] dir-ltr" dir="ltr font-mono text-emerald-400 select-all">----</div>
+              <div class="mt-3">
+                <button type="button" onclick="generateCompanyQR(true)" class="px-3 py-1 bg-white/10 hover:bg-white/20 text-sky-100 rounded-lg text-[11px] font-bold transition">
+                  ↻ تجديد الكود الآن
+                </button>
+              </div>
+            </div>
+
+            <div class="w-full max-w-xs space-y-1">
+              <div class="flex justify-between text-xs font-bold">
+                <span class="text-slate-500">صلاحية الكود الحالي:</span>
+                <span id="qr-timer-text" class="text-sky-600 font-mono">75 ثانية</span>
+              </div>
+              <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                <div id="qr-progress-bar" class="bg-sky-600 h-full transition-all duration-1000" style="width: 100%"></div>
+              </div>
+            </div>
+
+            <details class="mt-4 w-full max-w-xs text-right">
+              <summary class="cursor-pointer text-[11px] font-bold text-slate-500 hover:text-slate-700">عرض رمز QR الاحتياطي (مؤجل)</summary>
+              <div class="mt-2 p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col items-center">
+                <div id="qrcode-box" class="flex items-center justify-center w-36 h-36"></div>
+                <div class="mt-2 text-[10px] font-mono text-slate-500 break-all" id="qr-token-preview"></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="text-lg font-extrabold text-slate-800">🛡️ آلية التسجيل بكود 4 أرقام</h3>
+            <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 text-xs text-sky-900 space-y-2">
+              <p class="font-bold">كيف يعمل النظام الآن:</p>
+              <ul class="list-disc list-inside space-y-1.5 text-sky-800">
+                <li>يظهر كود مكون من 4 أرقام مرتبط بالشركة والفرع المختار ومتزامن لحظياً مع السحابة.</li>
+                <li>صلاحية الكود 75 ثانية ثم يتجدد تلقائياً بكود جديد من 4 أرقام.</li>
+                <li>يدخل الموظف الكود (4 أرقام) في بوابته من أي جهاز ويضغط تسجيل حضور أو تسجيل انصراف.</li>
+                <li>يُعتمد توقيت الخادم ويُتحقق من الموقع الجغرافي GPS تلقائياً.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `;
+
+      generateCompanyQR(false);
+      qrInterval = setInterval(() => {
+        const stored = loadActiveCompanyPin(currentSession.company.id);
+        if (!stored || Date.now() - stored.ts >= 75000) {
+          generateCompanyQR(true);
+        } else {
+          qrCountdown = Math.max(1, Math.ceil((75000 - (Date.now() - stored.ts)) / 1000));
+          const txt = document.getElementById('qr-timer-text');
+          const bar = document.getElementById('qr-progress-bar');
+          if (txt) txt.textContent = `${qrCountdown} ثانية`;
+          if (bar) bar.style.width = `${(qrCountdown / 75) * 100}%`;
+        }
+      }, 1000);
+    }
+
+    async function generateCompanyQR(forceNew = true) {
+      const compId = currentSession.company.id;
+      const branchId = document.getElementById('qr-branch-select')?.value || currentSession.company.branches[0]?.id;
+      let activePinObj = !forceNew ? loadActiveCompanyPin(compId) : null;
+
+      if (!activePinObj || Date.now() - activePinObj.ts >= 75000) {
+        const pin = String(Math.floor(1000 + Math.random() * 9000));
+        activePinObj = {
+          c: compId,
+          b: branchId,
+          pin,
+          ts: Date.now()
+        };
+        await saveActiveCompanyPin(compId, activePinObj);
+      } else {
+        activePinObj.b = branchId;
+        await saveActiveCompanyPin(compId, activePinObj);
+      }
+
+      currentQrToken = activePinObj.pin;
+      qrCountdown = Math.max(1, Math.ceil((75000 - (Date.now() - activePinObj.ts)) / 1000));
+
+      const pinDisplay = document.getElementById('four-digit-pin-display');
+      if (pinDisplay) pinDisplay.textContent = activePinObj.pin;
+
+      const txt = document.getElementById('qr-timer-text');
+      const bar = document.getElementById('qr-progress-bar');
+      if (txt) txt.textContent = `${qrCountdown} ثانية`;
+      if (bar) bar.style.width = `${(qrCountdown / 75) * 100}%`;
+
+      const box = document.getElementById('qrcode-box');
+      const preview = document.getElementById('qr-token-preview');
+      if (preview) preview.textContent = `PIN: ${activePinObj.pin}`;
+      if (box && typeof QRCode !== 'undefined') {
+        box.innerHTML = '';
+        new QRCode(box, {
+          text: JSON.stringify(activePinObj),
+          width: 136,
+          height: 136,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    async function processAttendanceScan(empId, pinCode, type, gpsOk) {
+      const cleanPin = String(pinCode || '').trim();
+      if (!/^\d{4}$/.test(cleanPin)) {
+        showToast('يرجى إدخال كود صحيح مكون من 4 أرقام!', true);
+        return false;
+      }
+
+      await loadDB();
+      const emp = db.employees.find(e => e.id === empId);
+      if (!emp) {
+        showToast('بيانات الموظف غير موجودة!', true);
+        return false;
+      }
+
+      const comp = db.companies.find(c => c.id === emp.companyId);
+      const activePinObj = loadActiveCompanyPin(emp.companyId);
+
+      if (!activePinObj || activePinObj.pin !== cleanPin) {
+        showToast('⛔ كود الـ 4 أرقام غير صحيح!', true);
+        return false;
+      }
+
+      if (Date.now() - activePinObj.ts > 75000) {
+        showToast('⛔ انتهت صلاحية الكود (تجاوز 75 ثانية)! اطلب الكود الجديد.', true);
+        return false;
+      }
+
+      const branch = (comp?.branches || []).find(b => b.id === activePinObj.b) || { name: 'الفرع' };
+      const today = getTodayDateStr();
+      const serverNow = new Date();
+      const timeStr = serverNow.toTimeString().slice(0, 5);
+
+      let existing = db.attendance.find(a => a.empId === empId && a.date === today);
+
+      if (type === 'in') {
+        if (existing) {
+          showToast('تم تسجيل حضور هذا الموظف اليوم بالفعل!', true);
+          return false;
+        }
+        const [sh, sm] = emp.shiftStart.split(':').map(Number);
+        const [nh, nm] = timeStr.split(':').map(Number);
+        const diff = (nh * 60 + nm) - (sh * 60 + sm);
+        const lateMinutes = diff > 0 ? diff : 0;
+
+        db.attendance.unshift({
+          id: 'att_' + Date.now(),
+          companyId: emp.companyId,
+          empId: emp.id,
+          date: today,
+          checkIn: timeStr,
+          checkOut: '-',
+          lateMinutes,
+          gpsVerified: gpsOk,
+          branchName: branch.name
+        });
+        await saveDB(db);
+        await logAudit(emp.companyId, emp.name, `تسجيل حضور بكود 4 أرقام الساعة ${timeStr}`);
+        showToast(`✔ تم تسجيل حضور ${emp.name} الساعة ${timeStr}`);
+        return true;
+      } else {
+        if (!existing) {
+          showToast('يجب تسجيل الحضور أولاً قبل الانصراف!', true);
+          return false;
+        }
+        existing.checkOut = timeStr;
+        await saveDB(db);
+        await logAudit(emp.companyId, emp.name, `تسجيل انصراف بكود 4 أرقام الساعة ${timeStr}`);
+        showToast(`✔ تم تسجيل انصراف ${emp.name} الساعة ${timeStr}`);
+        return true;
+      }
+    }
+
+    // --- TAB 2: EMPLOYEES MANAGEMENT ---
+    function renderEmployeesTab() {
+      const compId = currentSession.company.id;
+      const emps = db.employees.filter(e => e.companyId === compId);
+      const branches = currentSession.company.branches || [];
+
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="grid lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 id="emp-form-title" class="text-lg font-extrabold text-slate-800 mb-4">➕ إضافة موظف جديد</h3>
+            <form onsubmit="saveEmployee(event)" class="space-y-3">
+              <input type="hidden" id="emp-edit-id" />
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">اسم الموظف *</label>
+                <input id="emp-name" type="text" required class="w-full px-3 py-2 rounded-xl border text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">كود الموظف (للدخول) *</label>
+                  <input id="emp-code" type="text" required class="w-full px-3 py-2 rounded-xl border text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">كلمة المرور *</label>
+                  <input id="emp-pass" type="text" required class="w-full px-3 py-2 rounded-xl border text-sm font-mono" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">البريد الإلكتروني (اختياري)</label>
+                <input id="emp-email" type="email" class="w-full px-3 py-2 rounded-xl border text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">الراتب الأساسي *</label>
+                  <input id="emp-salary" type="number" required min="0" class="w-full px-3 py-2 rounded-xl border text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">الفرع</label>
+                  <select id="emp-branch" class="w-full px-3 py-2 rounded-xl border text-sm">
+                    <option value="">بدون فرع محدد</option>
+                    ${branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">بداية الدوام *</label>
+                  <input id="emp-start" type="time" required value="09:00" class="w-full px-3 py-2 rounded-xl border text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">نهاية الدوام *</label>
+                  <input id="emp-end" type="time" required value="17:00" class="w-full px-3 py-2 rounded-xl border text-sm" />
+                </div>
+              </div>
+              <div class="flex gap-2 pt-2">
+                <button type="submit" class="flex-1 py-2.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-sm">حفظ البيانات</button>
+                <button type="button" onclick="resetEmpForm()" class="px-3 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold">إلغاء</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-200">
+              <h3 class="text-lg font-extrabold text-slate-800">قائمة موظفي الشركة (${emps.length})</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold">
+                  <tr>
+                    <th class="p-3">الكود</th>
+                    <th class="p-3">الاسم</th>
+                    <th class="p-3">الفرع</th>
+                    <th class="p-3">الدوام</th>
+                    <th class="p-3">الراتب الأساسي</th>
+                    <th class="p-3">إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${emps.length === 0
+                    ? '<tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">لم يتم إضافة موظفين بعد.</td></tr>'
+                    : emps.map(e => {
+                      const br = branches.find(b => b.id === e.branchId)?.name || '-';
+                      return `
+                        <tr>
+                          <td class="p-3 font-mono font-bold text-sky-700">${e.code}</td>
+                          <td class="p-3">
+                            <div class="font-bold">${e.name}</div>
+                            <div class="text-[11px] text-slate-400">${e.email || 'بدون بريد'}</div>
+                          </td>
+                          <td class="p-3 text-xs">${br}</td>
+                          <td class="p-3 font-mono text-xs">${e.shiftStart} - ${e.shiftEnd}</td>
+                          <td class="p-3 font-bold">${Number(e.baseSalary || 0).toLocaleString('ar-EG')}</td>
+                          <td class="p-3 flex gap-2">
+                            <button onclick="editEmployee('${e.id}')" class="px-2.5 py-1 bg-amber-50 text-amber-700 rounded-lg text-xs font-bold">تعديل</button>
+                            <button onclick="deleteEmployee('${e.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-lg text-xs font-bold">حذف</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveEmployee(e) {
+      e.preventDefault();
+      await loadDB();
+      const editId = document.getElementById('emp-edit-id').value;
+      const compId = currentSession.company.id;
+      const activeCompObj = db.companies.find(c => c.id === compId) || currentSession.company;
+      const data = {
+        companyId: compId,
+        companyCode: activeCompObj?.companyCode || compId,
+        name: document.getElementById('emp-name').value.trim(),
+        code: document.getElementById('emp-code').value.trim(),
+        password: document.getElementById('emp-pass').value.trim(),
+        email: document.getElementById('emp-email').value.trim(),
+        baseSalary: Number(document.getElementById('emp-salary').value),
+        branchId: document.getElementById('emp-branch').value,
+        shiftStart: document.getElementById('emp-start').value,
+        shiftEnd: document.getElementById('emp-end').value
+      };
+
+      if (editId) {
+        const idx = db.employees.findIndex(x => x.id === editId);
+        if (idx !== -1) db.employees[idx] = { ...db.employees[idx], ...data };
+        await saveDB(db);
+        await logAudit(compId, currentSession.user.name, `تعديل بيانات الموظف: ${data.name}`);
+        showToast('تم تعديل بيانات الموظف');
+      } else {
+        db.employees.push({ id: 'e_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...data });
+        await saveDB(db);
+        await logAudit(compId, currentSession.user.name, `إضافة موظف جديد: ${data.name} (${data.code})`);
+        showToast('تمت إضافة الموظف بنجاح');
+      }
+      renderEmployeesTab();
+    }
+
+    function editEmployee(id) {
+      const emp = db.employees.find(e => e.id === id);
+      if (!emp) return;
+      document.getElementById('emp-form-title').textContent = '✏️ تعديل بيانات الموظف';
+      document.getElementById('emp-edit-id').value = emp.id;
+      document.getElementById('emp-name').value = emp.name;
+      document.getElementById('emp-code').value = emp.code;
+      document.getElementById('emp-pass').value = emp.password;
+      document.getElementById('emp-email').value = emp.email || '';
+      document.getElementById('emp-salary').value = emp.baseSalary;
+      document.getElementById('emp-branch').value = emp.branchId || '';
+      document.getElementById('emp-start').value = emp.shiftStart;
+      document.getElementById('emp-end').value = emp.shiftEnd;
+    }
+
+    function resetEmpForm() {
+      renderEmployeesTab();
+    }
+
+    async function deleteEmployee(id) {
+      await loadDB();
+      const emp = db.employees.find(e => e.id === id);
+      db.employees = db.employees.filter(e => e.id !== id);
+      await saveDB(db);
+      await logAudit(currentSession.company.id, currentSession.user.name, `حذف الموظف: ${emp?.name}`);
+      showToast('تم حذف الموظف');
+      renderEmployeesTab();
+    }
+
+    // --- TAB 3: ATTENDANCE LOGS & FILTERS ---
+    function renderAttendanceTab() {
+      const comp = currentSession.company;
+      const emps = db.employees.filter(e => e.companyId === comp.id);
+
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <!-- Manager Direct Employee Attendance Check-in / Check-out -->
+          <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-3 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-sky-950">⚡ تسجيل حضور أو انصراف لموظف بواسطة المدير</h3>
+                <p class="text-[11px] text-sky-800">اختر الموظف والفرع والوقت (أو اتركه للوقت الحالي) وسجّل حضوره أو انصرافه مباشرة من لوحة المدير</p>
+              </div>
+            </div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">الموظف *</label>
+                <select id="mgr-att-emp" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  ${emps.length === 0
+                    ? '<option value="">لا يوجد موظفون</option>'
+                    : emps.map(e => `<option value="${e.id}">${e.name} (${e.code})</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">الفرع</label>
+                <select id="mgr-att-branch" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  ${(comp.branches && comp.branches.length > 0)
+                    ? comp.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')
+                    : '<option value="">الفرع الرئيسي</option>'}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-700 mb-1">وقت التسجيل (اختياري)</label>
+                <input id="mgr-att-time" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              </div>
+              <button type="button" onclick="managerRecordAttendance('in')" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow transition">
+                ✔ تسجيل حضور للموظف
+              </button>
+              <button type="button" onclick="managerRecordAttendance('out')" class="py-2.5 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs shadow transition">
+                🚪 تسجيل انصراف للموظف
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 items-end justify-between border-b border-slate-100 pb-4">
+            <div class="flex flex-wrap gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">تصفية حسب الموظف</label>
+                <select id="filter-emp" onchange="filterAttendanceRows()" class="px-3 py-2 rounded-xl border text-xs font-bold">
+                  <option value="all">جميع الموظفين</option>
+                  ${emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">من تاريخ</label>
+                <input id="filter-from" type="date" onchange="filterAttendanceRows()" class="px-3 py-2 rounded-xl border text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">إلى تاريخ</label>
+                <input id="filter-to" type="date" onchange="filterAttendanceRows()" class="px-3 py-2 rounded-xl border text-xs" />
+              </div>
+            </div>
+            <div class="text-xs text-slate-500 font-semibold">
+              سياسة الخصم الحالية: <span class="text-sky-700 font-bold">${comp.deductionMode === 'minute' ? 'الخصم بالدقيقة' : 'خصم يوم كامل عند التأخير'}</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs font-bold">
+                <tr>
+                  <th class="p-3">التاريخ</th>
+                  <th class="p-3">الموظف</th>
+                  <th class="p-3">الفرع / GPS</th>
+                  <th class="p-3">الحضور</th>
+                  <th class="p-3">الانصراف</th>
+                  <th class="p-3">دقائق التأخير</th>
+                  <th class="p-3">قيمة الخصم</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      filterAttendanceRows();
+    }
+
+    async function managerRecordAttendance(type) {
+      const empId = document.getElementById('mgr-att-emp')?.value;
+      if (!empId) {
+        showToast('يرجى اختيار موظف أولاً', true);
+        return;
+      }
+
+      await loadDB();
+      const emp = db.employees.find(e => e.id === empId);
+      if (!emp) {
+        showToast('الموظف غير موجود', true);
+        return;
+      }
+
+      const comp = currentSession.company;
+      const branchId = document.getElementById('mgr-att-branch')?.value || emp.branchId || '';
+      const branch = (comp.branches || []).find(b => b.id === branchId) || { name: 'الفرع الرئيسي' };
+      const customTime = document.getElementById('mgr-att-time')?.value?.trim();
+      const timeStr = customTime || new Date().toTimeString().slice(0, 5);
+      const today = getTodayDateStr();
+
+      let existing = db.attendance.find(a => a.empId === emp.id && a.date === today);
+
+      if (type === 'in') {
+        if (existing) {
+          showToast(`تم تسجيل حضور ${emp.name} اليوم بالفعل الساعة ${existing.checkIn}`, true);
+          return;
+        }
+        const [sh, sm] = (emp.shiftStart || '09:00').split(':').map(Number);
+        const [nh, nm] = timeStr.split(':').map(Number);
+        const diff = (nh * 60 + nm) - (sh * 60 + sm);
+        const lateMinutes = diff > 0 ? diff : 0;
+
+        db.attendance.unshift({
+          id: 'att_' + Date.now(),
+          companyId: comp.id,
+          empId: emp.id,
+          date: today,
+          checkIn: timeStr,
+          checkOut: '-',
+          lateMinutes,
+          gpsVerified: true,
+          branchName: branch.name,
+          recordedByManager: true
+        });
+        await saveDB(db);
+        await logAudit(comp.id, currentSession.user.name, `تسجيل حضور للموظف ${emp.name} الساعة ${timeStr}`);
+        showToast(`✔ تم تسجيل حضور ${emp.name} الساعة ${timeStr}`);
+        renderAttendanceTab();
+      } else {
+        if (!existing) {
+          showToast(`يجب تسجيل حضور ${emp.name} أولاً قبل تسجيل الانصراف!`, true);
+          return;
+        }
+        existing.checkOut = timeStr;
+        await saveDB(db);
+        await logAudit(comp.id, currentSession.user.name, `تسجيل انصراف للموظف ${emp.name} الساعة ${timeStr}`);
+        showToast(`✔ تم تسجيل انصراف ${emp.name} الساعة ${timeStr}`);
+        renderAttendanceTab();
+      }
+    }
+
+    function isDateCoveredByApprovedExcuse(empId, dateStr) {
+      if (!empId || !dateStr) return false;
+      return (db.leaves || []).some(lv => {
+        if (lv.empId !== empId || lv.status !== 'approved') return false;
+        const fromD = lv.fromDate || '';
+        const toD = lv.toDate || fromD;
+        const inRange = fromD && toD ? (dateStr >= fromD && dateStr <= toD) : (dateStr === fromD);
+        if (!inRange) return false;
+        const lvType = String(lv.type || '');
+        return lvType.includes('تأخير') || lvType.includes('إذن') || lvType.includes('إجازة');
+      });
+    }
+
+    function calcDeductionForRecord(emp, lateMinutes, mode) {
+      if (!lateMinutes || lateMinutes <= 0) return 0;
+      const dailyRate = (emp.baseSalary || 0) / 30;
+      if (mode === 'full_day') return Math.round(dailyRate);
+      const minuteRate = dailyRate / (8 * 60);
+      return Math.round(lateMinutes * minuteRate);
+    }
+
+    function filterAttendanceRows() {
+      const comp = currentSession.company;
+      const empFilter = document.getElementById('filter-emp').value;
+      const fromFilter = document.getElementById('filter-from').value;
+      const toFilter = document.getElementById('filter-to').value;
+
+      let records = db.attendance.filter(a => a.companyId === comp.id);
+      if (empFilter !== 'all') records = records.filter(a => a.empId === empFilter);
+      if (fromFilter) records = records.filter(a => a.date >= fromFilter);
+      if (toFilter) records = records.filter(a => a.date <= toFilter);
+
+      document.getElementById('attendance-tbody').innerHTML = records.length === 0
+        ? '<tr><td colspan="7" class="p-6 text-center text-xs text-slate-400">لا توجد سجلات حضور مطابقة للبحث.</td></tr>'
+        : records.map(r => {
+          const emp = db.employees.find(e => e.id === r.empId) || { name: 'موظف', baseSalary: 0 };
+          const excused = isDateCoveredByApprovedExcuse(r.empId, r.date);
+          const ded = excused ? 0 : calcDeductionForRecord(emp, r.lateMinutes, comp.deductionMode);
+          return `
+            <tr>
+              <td class="p-3 font-mono text-xs">${r.date}</td>
+              <td class="p-3 font-bold">${emp.name}</td>
+              <td class="p-3 text-xs">${r.branchName} ${r.gpsVerified ? '<span class="text-emerald-600 font-bold">📍GPS</span>' : ''}</td>
+              <td class="p-3 font-mono text-emerald-700 font-bold">${r.checkIn}</td>
+              <td class="p-3 font-mono text-slate-700">${r.checkOut}</td>
+              <td class="p-3">
+                ${r.lateMinutes > 0
+                  ? (excused
+                      ? `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded text-xs font-bold">${r.lateMinutes} دقيقة (إذن تأخير مقبول)</span>`
+                      : `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-xs font-bold">${r.lateMinutes} دقيقة</span>`)
+                  : '<span class="text-emerald-600 text-xs">منضبط</span>'}
+              </td>
+              <td class="p-3 font-bold ${excused ? 'text-emerald-700' : 'text-rose-600'}">${excused ? '0 (معفي)' : Number(ded).toLocaleString('ar-EG')}</td>
+            </tr>
+          `;
+        }).join('');
+    }
+
+    // --- TAB 4: PAYROLL & EXCEL/PDF EXPORT ---
+    function renderPayrollTab() {
+      const comp = currentSession.company;
+      const monthKey = db.currentCycleMonth;
+      const emps = db.employees.filter(e => e.companyId === comp.id);
+
+      const rowsData = emps.map(emp => {
+        const att = db.attendance.filter(a => a.companyId === comp.id && a.empId === emp.id && a.date.startsWith(monthKey));
+        const daysPresent = att.length;
+        const totalLate = att.reduce((sum, a) => sum + (a.lateMinutes || 0), 0);
+        const totalDeduction = att.reduce((sum, a) => {
+          if (isDateCoveredByApprovedExcuse(emp.id, a.date)) return sum;
+          return sum + calcDeductionForRecord(emp, a.lateMinutes, comp.deductionMode);
+        }, 0);
+        const netSalary = Math.max(0, (emp.baseSalary || 0) - totalDeduction);
+        return { emp, daysPresent, totalLate, totalDeduction, netSalary };
+      });
+
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4 no-print">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-800">💰 مسير المرتبات الشهري (${monthKey})</h2>
+              <p class="text-xs text-slate-500">اختر آلية احتساب الخصم وسيتم تحديث صافي المرتبات فوراً</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <select onchange="changeDeductionMode(this.value)" class="px-3 py-2 rounded-xl border border-sky-300 bg-sky-50 text-sky-900 text-xs font-bold">
+                <option value="minute" ${comp.deductionMode === 'minute' ? 'selected' : ''}>طريقة الخصم: بالدقيقة</option>
+                <option value="full_day" ${comp.deductionMode === 'full_day' ? 'selected' : ''}>طريقة الخصم: خصم يوم كامل عند وجود تأخير</option>
+              </select>
+              <button onclick="exportPayrollExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">📊 تصدير Excel</button>
+              <button onclick="window.print()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold">🖨️ طباعة / PDF</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table id="payroll-table" class="w-full text-right text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs font-bold">
+                <tr>
+                  <th class="p-3">الموظف</th>
+                  <th class="p-3">الراتب الأساسي</th>
+                  <th class="p-3">أيام الحضور</th>
+                  <th class="p-3">إجمالي دقائق التأخير</th>
+                  <th class="p-3">إجمالي الخصومات</th>
+                  <th class="p-3">صافي الراتب المستحق</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rowsData.length === 0
+                  ? '<tr><td colspan="6" class="p-6 text-center text-xs text-slate-400">لا يوجد موظفون لعرض مرتباتهم.</td></tr>'
+                  : rowsData.map(r => `
+                    <tr>
+                      <td class="p-3 font-bold">${r.emp.name} <span class="text-xs text-slate-400">(${r.emp.code})</span></td>
+                      <td class="p-3 font-semibold">${Number(r.emp.baseSalary || 0).toLocaleString('ar-EG')}</td>
+                      <td class="p-3 font-bold text-sky-700">${r.daysPresent} يوم</td>
+                      <td class="p-3 text-amber-700 font-bold">${r.totalLate} دقيقة</td>
+                      <td class="p-3 text-rose-600 font-bold">- ${Number(r.totalDeduction).toLocaleString('ar-EG')}</td>
+                      <td class="p-3 text-emerald-700 font-extrabold text-base">${Number(r.netSalary).toLocaleString('ar-EG')}</td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function changeDeductionMode(mode) {
+      await loadDB();
+      const comp = db.companies.find(c => c.id === currentSession.company.id);
+      comp.deductionMode = mode;
+      currentSession.company = comp;
+      await saveDB(db);
+      await logAudit(comp.id, currentSession.user.name, `تغيير طريقة الخصم إلى: ${mode === 'minute' ? 'بالدقيقة' : 'خصم يوم'}`);
+      showToast('تم تحديث سياسة الخصم وإعادة حساب المرتبات');
+      renderPayrollTab();
+    }
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('تم نسخ الكود'))
+          .catch(() => fallbackCopyText(text));
+      } else {
+        fallbackCopyText(text);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('تم نسخ الكود');
+      } catch (_) {
+        showToast('انسخ الكود يدوياً: ' + text, true);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function exportPayrollExcel() {
+      const table = document.getElementById('payroll-table');
+      const wb = XLSX.utils.table_to_book(table, { sheet: 'المرتبات' });
+      const fileName = `تقرير_مرتبات_${currentSession.company.name}_${db.currentCycleMonth}.xlsx`;
+      try {
+        const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 1000);
+        showToast('تم تحميل ملف Excel بنجاح');
+      } catch (_) {
+        XLSX.writeFile(wb, fileName);
+        showToast('تم تحميل ملف Excel بنجاح');
+      }
+    }
+
+    // --- TAB 5: PREVIOUS MONTH LOG (COMPANY) ---
+    function renderCompanyPrevMonthTab() {
+      const compId = currentSession.company.id;
+      const archiveKeys = Object.keys(db.monthlyArchives || {}).sort().reverse();
+      const defaultMonth = archiveKeys[0] || getPreviousYearMonth(db.currentCycleMonth);
+      const selectedKey = document.getElementById('comp-prev-month-select')?.value || defaultMonth;
+      const archive = db.monthlyArchives[selectedKey];
+      const compSnapshot = archive?.companies?.find(c => c.companyId === compId);
+
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-800">🗂️ سجل الشهر السابق والأرشيف الشهري</h2>
+              <p class="text-xs text-slate-500">عرض بيانات الحضور والتأخيرات المحفوظة للأشهر السابقة</p>
+            </div>
+            ${archiveKeys.length > 0 ? `
+              <select id="comp-prev-month-select" onchange="renderCompanyPrevMonthTab()" class="px-3 py-2 rounded-xl border text-xs font-bold">
+                ${archiveKeys.map(k => `<option value="${k}" ${k === selectedKey ? 'selected' : ''}>شهر: ${k}</option>`).join('')}
+              </select>
+            ` : ''}
+          </div>
+
+          ${!compSnapshot
+            ? `<p class="text-xs text-slate-400">لا يوجد سجل محفوظ للشهر السابق (${selectedKey}) حتى الآن. يتم إنشاء السجل تلقائياً عند بداية الشهر الجديد.</p>`
+            : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-right text-sm">
+                  <thead class="bg-slate-50 text-slate-600 text-xs font-bold">
+                    <tr>
+                      <th class="p-3">الموظف</th>
+                      <th class="p-3">الكود</th>
+                      <th class="p-3">أيام الحضور</th>
+                      <th class="p-3">إجمالي دقائق التأخير</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${compSnapshot.attendanceSummary.length === 0
+                      ? '<tr><td colspan="4" class="p-6 text-center text-xs text-slate-400">لا توجد بيانات موظفين في هذا الشهر.</td></tr>'
+                      : compSnapshot.attendanceSummary.map(row => `
+                        <tr>
+                          <td class="p-3 font-bold">${row.name}</td>
+                          <td class="p-3 font-mono text-xs">${row.code}</td>
+                          <td class="p-3 font-bold text-sky-700">${row.daysPresent} يوم</td>
+                          <td class="p-3 text-amber-700 font-bold">${row.totalLateMinutes} دقيقة</td>
+                        </tr>
+                      `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+        </div>
+      `;
+    }
+
+    // --- TAB 6: LEAVES APPROVAL ---
+    function renderLeavesTab() {
+      const compId = currentSession.company.id;
+      const leaves = db.leaves.filter(l => l.companyId === compId);
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <h2 class="text-lg font-extrabold text-slate-800 mb-4">🏖️ طلبات الإجازات الواردة من الموظفين</h2>
+          <div class="space-y-3">
+            ${leaves.length === 0 ? '<p class="text-xs text-slate-400">لا توجد طلبات إجازة حالياً.</p>' : leaves.map(l => `
+              <div class="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p class="font-bold text-slate-800">${l.empName} <span class="text-xs bg-sky-50 text-sky-700 px-2 py-0.5 rounded mr-2">${l.type}</span></p>
+                  <p class="text-xs text-slate-500 mt-1">من <span class="font-mono">${l.fromDate}</span> إلى <span class="font-mono">${l.toDate}</span> — السبب: ${l.reason}</p>
+                </div>
+                <div>
+                  ${l.status === 'pending' ? `
+                    <div class="flex gap-2">
+                      <button onclick="decideLeave('${l.id}', 'approved')" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold">موافقة</button>
+                      <button onclick="decideLeave('${l.id}', 'rejected')" class="px-3 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-bold">رفض</button>
+                    </div>
+                  ` : `<span class="px-3 py-1 rounded-full text-xs font-bold ${l.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${l.status === 'approved' ? 'تمت الموافقة' : 'مرفوض'}</span>`}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    async function decideLeave(id, status) {
+      await loadDB();
+      const lv = db.leaves.find(l => l.id === id);
+      if (lv) {
+        lv.status = status;
+        await saveDB(db);
+        await logAudit(currentSession.company.id, currentSession.user.name, `${status === 'approved' ? 'الموافقة على' : 'رفض'} إجازة الموظف ${lv.empName}`);
+        showToast('تم تحديث حالة طلب الإجازة');
+        renderLeavesTab();
+      }
+    }
+
+    // --- TAB 7: MULTI-BRANCH & GPS GEOFENCING ---
+    function renderBranchesTab() {
+      const comp = currentSession.company;
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-lg font-extrabold text-slate-800">📍 إضافة فرع جديد ونطاق GPS</h3>
+            <input id="br-name" type="text" placeholder="اسم الفرع" class="w-full px-3 py-2 rounded-xl border text-sm" />
+            <div class="grid grid-cols-3 gap-2">
+              <input id="br-lat" type="number" step="any" placeholder="Latitude" class="px-3 py-2 rounded-xl border text-xs font-mono" />
+              <input id="br-lng" type="number" step="any" placeholder="Longitude" class="px-3 py-2 rounded-xl border text-xs font-mono" />
+              <input id="br-rad" type="number" min="10" placeholder="النطاق (متر)" class="px-3 py-2 rounded-xl border text-xs" />
+            </div>
+            <button onclick="addBranch()" class="w-full py-2.5 bg-sky-600 text-white font-bold rounded-xl text-sm">حفظ الفرع</button>
+          </div>
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-lg font-extrabold text-slate-800">فروع الشركة المعتمدة</h3>
+            ${comp.branches.length === 0
+              ? '<p class="text-xs text-slate-400">لم يتم إضافة فروع بعد.</p>'
+              : comp.branches.map(b => `
+                <div class="p-3 rounded-xl border bg-slate-50 flex justify-between items-center text-xs">
+                  <div>
+                    <p class="font-bold text-slate-800 text-sm">${b.name}</p>
+                    <p class="font-mono text-slate-500 mt-0.5">GPS: ${b.lat}, ${b.lng} | نطاق السماح: ${b.radiusMeters} متر</p>
+                  </div>
+                  <span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-lg font-bold">مُفعّل</span>
+                </div>
+              `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    async function addBranch() {
+      const name = document.getElementById('br-name').value.trim();
+      const lat = parseFloat(document.getElementById('br-lat').value);
+      const lng = parseFloat(document.getElementById('br-lng').value);
+      const rad = parseInt(document.getElementById('br-rad').value, 10) || 200;
+      if (!name || Number.isNaN(lat) || Number.isNaN(lng)) {
+        showToast('يرجى إدخال اسم الفرع والإحداثيات الصحيحة', true);
+        return;
+      }
+      await loadDB();
+      const comp = db.companies.find(c => c.id === currentSession.company.id);
+      comp.branches.push({ id: 'br_' + Date.now(), name, lat, lng, radiusMeters: rad });
+      currentSession.company = comp;
+      await saveDB(db);
+      await logAudit(comp.id, currentSession.user.name, `إضافة فرع جديد: ${name}`);
+      showToast('تمت إضافة الفرع بنجاح');
+      renderBranchesTab();
+    }
+
+    // --- TAB 8: AUDIT LOG ---
+    async function renderAuditTab() {
+      await loadDB();
+      const logs = db.auditLogs.filter(l => l.companyId === currentSession.company.id);
+      document.getElementById('manager-tab-content').innerHTML = `
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <h2 class="text-lg font-extrabold text-slate-800 mb-4">🛡️ سجل العمليات والرقابة</h2>
+          <div class="space-y-2">
+            ${logs.length === 0 ? '<p class="text-xs text-slate-400">لا توجد عمليات مسجلة حتى الآن.</p>' : logs.map(l => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center text-xs">
+                <span><strong class="text-sky-700">${l.actor}:</strong> ${l.action}</span>
+                <span class="font-mono text-slate-400">${l.time}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 6. EMPLOYEE PORTAL
+    // ==========================================
+    async function renderEmployeeDashboard() {
+      await loadDB();
+      await syncMonthlyCycle(db);
+
+      const emp = db.employees.find(e => e.id === currentSession.user.id);
+      const comp = currentSession.company;
+      const monthKey = db.currentCycleMonth;
+      const myAtt = db.attendance.filter(a => a.empId === emp.id && a.date.startsWith(monthKey));
+      const totalLate = myAtt.reduce((s, a) => s + (a.lateMinutes || 0), 0);
+      const totalDed = myAtt.reduce((s, a) => {
+        if (isDateCoveredByApprovedExcuse(emp.id, a.date)) return s;
+        return s + calcDeductionForRecord(emp, a.lateMinutes, comp.deductionMode);
+      }, 0);
+      const myLeaves = db.leaves.filter(l => l.empId === emp.id);
+      const today = getTodayDateStr();
+
+      document.getElementById('dashboard-container').innerHTML = `
+        <div class="space-y-6">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-slate-500 font-bold">أيام الحضور (${monthKey})</p>
+              <p class="text-2xl font-extrabold text-sky-600 mt-1">${myAtt.length} يوم</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-slate-500 font-bold">إجمالي دقائق التأخير</p>
+              <p class="text-2xl font-extrabold text-amber-600 mt-1">${totalLate} دقيقة</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-slate-500 font-bold">إجمالي الخصومات</p>
+              <p class="text-2xl font-extrabold text-rose-600 mt-1">${Number(totalDed).toLocaleString('ar-EG')}</p>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <p class="text-xs text-slate-500 font-bold">مواعيد الدوام</p>
+              <p class="text-lg font-extrabold text-slate-800 mt-1 font-mono">${emp.shiftStart} - ${emp.shiftEnd}</p>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <h3 class="text-lg font-extrabold text-slate-800">🔢 تسجيل الحضور والانصراف بكود 4 أرقام</h3>
+              <p class="text-xs text-slate-500">أدخل الكود المكون من 4 أرقام الظاهر لدى الفرع (صالح لمدة 75 ثانية) ثم اختر تسجيل حضور أو انصراف:</p>
+
+              <input id="emp-qr-token-input" type="text" inputmode="numeric" maxlength="4" placeholder="أدخل كود الـ 4 أرقام (مثال: 4829)" class="w-full px-4 py-3 rounded-xl border-2 border-sky-200 focus:border-sky-600 outline-none text-center text-2xl font-extrabold tracking-[0.2em]" dir="ltr font-mono" />
+
+              <div class="grid grid-cols-2 gap-3">
+                <button type="button" onclick="employeeSubmitToken('in')" class="py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow">✔ تسجيل حضور</button>
+                <button type="button" onclick="employeeSubmitToken('out')" class="py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs shadow">🚪 تسجيل انصراف</button>
+              </div>
+
+              <hr class="border-slate-100" />
+              <h4 class="text-sm font-extrabold text-slate-800">🏖️ تقديم طلب إجازة</h4>
+              <form onsubmit="submitEmployeeLeave(event)" class="space-y-2.5">
+                <select id="lv-type" class="w-full px-3 py-2 rounded-xl border text-xs font-bold">
+                  <option value="إجازة اعتيادية">إجازة اعتيادية</option>
+                  <option value="إجازة مرضية">إجازة مرضية</option>
+                  <option value="إذن تأخير">إذن تأخير</option>
+                </select>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="lv-from" type="date" required value="${today}" class="px-2 py-2 rounded-xl border text-xs" />
+                  <input id="lv-to" type="date" required value="${today}" class="px-2 py-2 rounded-xl border text-xs" />
+                </div>
+                <input id="lv-reason" type="text" required placeholder="سبب الإجازة..." class="w-full px-3 py-2 rounded-xl border text-xs" />
+                <button type="submit" class="w-full py-2 bg-sky-600 text-white font-bold rounded-xl text-xs">إرسال الطلب للمدير</button>
+              </form>
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-100 font-extrabold text-slate-800">سجل حضوري وانصرافي (${monthKey})</div>
+                <table class="w-full text-right text-sm">
+                  <thead class="bg-slate-50 text-xs text-slate-600">
+                    <tr>
+                      <th class="p-3">التاريخ</th>
+                      <th class="p-3">الحضور</th>
+                      <th class="p-3">الانصراف</th>
+                      <th class="p-3">التأخير</th>
+                      <th class="p-3">الخصم</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${myAtt.length === 0
+                      ? '<tr><td colspan="5" class="p-6 text-center text-xs text-slate-400">لا توجد سجلات حضور في هذا الشهر.</td></tr>'
+                      : myAtt.map(a => `
+                        <tr>
+                          <td class="p-3 font-mono text-xs">${a.date}</td>
+                          <td class="p-3 font-mono text-emerald-700 font-bold">${a.checkIn}</td>
+                          <td class="p-3 font-mono">${a.checkOut}</td>
+                          <td class="p-3 text-xs">${a.lateMinutes} دقيقة ${isDateCoveredByApprovedExcuse(emp.id, a.date) ? '<span class="text-emerald-700 font-bold">(إذن مقبول)</span>' : ''}</td>
+                          <td class="p-3 ${isDateCoveredByApprovedExcuse(emp.id, a.date) ? 'text-emerald-700' : 'text-rose-600'} font-bold">${isDateCoveredByApprovedExcuse(emp.id, a.date) ? '0 (معفي)' : Number(calcDeductionForRecord(emp, a.lateMinutes, comp.deductionMode)).toLocaleString('ar-EG')}</td>
+                        </tr>
+                      `).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <h4 class="font-extrabold text-slate-800 text-sm mb-3">حالة طلبات الإجازة</h4>
+                <div class="space-y-2">
+                  ${myLeaves.length === 0 ? '<p class="text-xs text-slate-400">لا توجد طلبات إجازة.</p>' : myLeaves.map(l => `
+                    <div class="p-3 rounded-xl bg-slate-50 border flex justify-between items-center text-xs">
+                      <span><strong>${l.type}</strong> (${l.fromDate} → ${l.toDate})</span>
+                      <span class="px-2.5 py-0.5 rounded-full font-bold ${l.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : l.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">
+                        ${l.status === 'approved' ? 'مقبول' : l.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function stopEmployeeCamera() {
+      isCameraRunning = false;
+    }
+
+    let isSubmittingAttendance = false;
+    function executeAttendanceWithGPS(pinCode, type) {
+      if (isSubmittingAttendance) return;
+      isSubmittingAttendance = true;
+      const emp = currentSession.user;
+
+      const finishSubmit = async (gpsOk) => {
+        try {
+          await processAttendanceScan(emp.id, pinCode, type, gpsOk);
+          await renderEmployeeDashboard();
+        } finally {
+          isSubmittingAttendance = false;
+        }
+      };
+
+      if (navigator.geolocation) {
+        let settled = false;
+        const safetyTimer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            finishSubmit(false);
+          }
+        }, 4500);
+
+        navigator.geolocation.getCurrentPosition(
+          () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(safetyTimer);
+              finishSubmit(true);
+            }
+          },
+          () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(safetyTimer);
+              finishSubmit(false);
+            }
+          },
+          { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 }
+        );
+      } else {
+        finishSubmit(false);
+      }
+    }
+
+    function employeeSubmitToken(type) {
+      const pinCode = document.getElementById('emp-qr-token-input')?.value.trim();
+      if (!/^\d{4}$/.test(pinCode || '')) {
+        showToast('يرجى إدخال كود من 4 أرقام أولاً', true);
+        return;
+      }
+      executeAttendanceWithGPS(pinCode, type);
+    }
+
+    async function submitEmployeeLeave(e) {
+      e.preventDefault();
+      await loadDB();
+      const emp = currentSession.user;
+      db.leaves.unshift({
+        id: 'lv_' + Date.now(),
+        companyId: emp.companyId,
+        empId: emp.id,
+        empName: emp.name,
+        type: document.getElementById('lv-type').value,
+        fromDate: document.getElementById('lv-from').value,
+        toDate: document.getElementById('lv-to').value,
+        reason: document.getElementById('lv-reason').value.trim(),
+        status: 'pending'
+      });
+      await saveDB(db);
+      showToast('تم إرسال طلب الإجازة للمدير');
+      renderEmployeeDashboard();
+    }
+
+    restoreSavedSession();
+
+    // ربط الدوال بـ window لأن السكربت من نوع module
+    Object.assign(window, {
+      toggleAuthMode,
+      handleLogin,
+      handleRegisterCompany,
+      logout,
+      renderSuperAdminDashboard,
+      closeCurrentMonthManually,
+      generateSubCode,
+      renewCompany,
+      toggleCompanyStatus,
+      switchManagerTab,
+      generateCompanyQR,
+      saveEmployee,
+      editEmployee,
+      resetEmpForm,
+      deleteEmployee,
+      managerRecordAttendance,
+      filterAttendanceRows,
+      changeDeductionMode,
+      exportPayrollExcel,
+      copyTextSafe,
+      renderCompanyPrevMonthTab,
+      decideLeave,
+      addBranch,
+      employeeSubmitToken,
+      submitEmployeeLeave
+    });
+  </script>
+</body>
+</html>
